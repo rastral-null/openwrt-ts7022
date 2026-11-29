@@ -123,6 +123,13 @@ define Device/Default
   PROFILES := Default
   DEVICE_DTS_DIR := ../dts
   DEVICE_DTS = $$(SOC)_$(1)
+  # Список плат для fwtool. Без него append-metadata ничего не дописывает,
+  # и sysupgrade отказывается ставить образ: у platform.sh стоит
+  # REQUIRE_IMAGE_METADATA=1, а fwtool_check_image не находит имени платы
+  # ("Firmware image is invalid", valid=false). include/image.mk задаёт это
+  # в своём Device/Default, но наш define его перекрывает - повторяем.
+  # transerv_ts7022 -> "transerv,ts7022" (имя совпадает с board_name).
+  SUPPORTED_DEVICES := $(subst _,$(comma),$(1))
   BLOCKSIZE := 64k
   CVIMG_ROOTFS_BURN_ADDR := 0
   CMDLINE := console=ttyS0,38400

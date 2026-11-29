@@ -83,6 +83,12 @@ switch_to_ramfs() {
 	# reboot -f: переводим старый корень в ro и больше его не трогаем.
 	/bin/mount -o remount,ro /mnt 2>/dev/null
 
+	# /overlay (jffs2 на rootfs_data) тоже не снимаем, но переводим в ro:
+	# remount дописывает грязные страницы, после чего platform_do_upgrade
+	# может стирать rootfs_data, не опасаясь записи из старой ФС.
+	grep -q ' /overlay ' /proc/mounts && \
+		/bin/mount -o remount,ro /overlay 2>/dev/null
+
 	grep -e "^/dev/dm-.*" -e "^/dev/loop.*" /proc/mounts | while read bdev mp _r; do
 		umount $mp
 	done

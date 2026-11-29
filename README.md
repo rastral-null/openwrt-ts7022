@@ -781,6 +781,23 @@ sysupgrade -v /tmp/…-squashfs-sysupgrade.bin
 `scp stage2 do_stage2 root@192.168.1.1:/lib/upgrade/`. Дальше обновления идут
 без подготовки: исправленные файлы уже в системе.
 
+**v1.0: образ проходит проверку без `-F`.** До v1.0 у образа не было метаданных
+`fwtool`: в `Device/Default` этого таргета перекрывался `SUPPORTED_DEVICES`,
+поэтому `append-metadata` ничего не дописывал, а `sysupgrade` отвечал «Firmware
+image is invalid» (`fwtool_device_match: false`) — ставить приходилось с `-F`.
+Теперь список плат задан явно, в образе лежит `supported_devices:
+["transerv,ts7022"]`, и проверка проходит сама. Убедиться можно так:
+
+```sh
+ubus call system validate_firmware_image '{"path":"/tmp/…-sysupgrade.bin"}'
+```
+
+Ожидаемый ответ — `"valid": true` и `"fwtool_device_match": true`. Кроме того,
+`switch_to_ramfs` перед teardown переводит `/overlay` (jffs2 на `rootfs_data`)
+в `ro`: грязные страницы успевают дописаться до того, как `platform_do_upgrade`
+сотрёт раздел. Проверено на железе: v0.3 → v1.0, `sysupgrade -v`, устройство
+поднялось на новой системе с сохранёнными настройками.
+
 ### Откуда код
 
 Порт собран из работы многих людей — подробно, со ссылками и лицензиями:
@@ -1573,6 +1590,23 @@ sysupgrade -v /tmp/…-squashfs-sysupgrade.bin
 If the router has no internet access, copy these two files from a computer:
 `scp stage2 do_stage2 root@192.168.1.1:/lib/upgrade/`. After that, upgrades
 proceed without preparation: the fixed files are already in the system.
+
+**v1.0: the image validates without `-F`.** Before v1.0 the image carried no
+`fwtool` metadata: this target's `Device/Default` shadowed `SUPPORTED_DEVICES`,
+so `append-metadata` appended nothing and `sysupgrade` answered “Firmware image
+is invalid” (`fwtool_device_match: false`) — flashing required `-F`. The board
+list is now set explicitly, the image carries `supported_devices:
+["transerv,ts7022"]`, and validation passes on its own:
+
+```sh
+ubus call system validate_firmware_image '{"path":"/tmp/…-sysupgrade.bin"}'
+```
+
+Expect `"valid": true` and `"fwtool_device_match": true`. Also, before the
+teardown `switch_to_ramfs` remounts `/overlay` (jffs2 on `rootfs_data`)
+read-only, so dirty pages are written back before `platform_do_upgrade` erases
+the partition. Verified on hardware: v0.3 → v1.0 with `sysupgrade -v`, the
+device came up on the new system with its settings preserved.
 
 ### Where the code comes from
 
