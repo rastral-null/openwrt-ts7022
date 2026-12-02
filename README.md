@@ -626,7 +626,7 @@ dual boot utility: linux_offset=0x30000, rootfs_offset=0x270000,
 `208ff9c2f7ade10506e11a0c380e869ad39f9497fb722b55d9aa358c7dd67fa7`.
 Порядок возврата — [docs/recovery.md](docs/recovery.md).
 
-### v0.3: ZRAM и тема Footstrap
+### v0.3: ZRAM
 
 **ZRAM** — сжатый swap в ОЗУ. На 128 МБ без свопа тяжёлые сценарии (обновление
 списков пакетов, применение настроек в LuCI) упираются в память. В образе
@@ -649,33 +649,6 @@ uci commit system && /etc/init.d/zram restart
 Проверка: `cat /proc/swaps` или `/etc/init.d/zram status` (у busybox `swapon`
 нет ключа `-s`, `zramctl` в образе тоже нет). В ядре для этого включён
 `CONFIG_SWAP` — у цели rtl819x он по умолчанию выключен (`SMALL_FLASH`).
-
-**Тема LuCI Footstrap** в образ **не входит**: раздел rootfs — 3,73 МБ, к v0.2 он
-занят на 98% (свободно ~55 КБ), а тема добавляет ~209 КБ в squashfs. Она
-собирается вместе с образом и лежит в релизе отдельными пакетами:
-
-- `luci-theme-footstrap-v0.3.apk` (~98 КБ);
-- `luci-i18n-footstrap-ru-v0.3.apk` — русская локализация темы.
-
-Установка на устройство (overlay 10 МБ, распакованная тема занимает ~340 КБ):
-
-```sh
-cd /tmp
-wget -O footstrap.apk    https://github.com/rastral-null/openwrt-ts7022/releases/download/0.3/luci-theme-footstrap-v0.3.apk
-wget -O footstrap-ru.apk https://github.com/rastral-null/openwrt-ts7022/releases/download/0.3/luci-i18n-footstrap-ru-v0.3.apk
-apk add --allow-untrusted --force-non-repository footstrap.apk footstrap-ru.apk
-```
-
-`--force-non-repository` нужен потому, что apk 3 отказывается ставить пакет,
-которого нет ни в одном настроенном репозитории: `You tried to add a
-non-repository package to system`. Предупреждения `wget: ... Operation not
-permitted` / `updating ... packages.adb` при этом безобидны — apk просто не смог
-обновить индексы, установка из локального файла всё равно проходит.
-
-Тема регистрируется сама (uci-defaults) и сразу становится активной; вернуться на
-Bootstrap можно в «Система → Язык и оформление». После sysupgrade тему нужно
-поставить заново: пакеты из overlay при обновлении не переносятся, переезжают
-только настройки.
 
 ### v1.0: температуры, кнопки и роуминг
 
