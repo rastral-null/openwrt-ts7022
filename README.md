@@ -746,7 +746,7 @@ teardown исправлен (старый корень остаётся смон
 cd /tmp
 wget -O stage2    https://raw.githubusercontent.com/rastral-null/openwrt-ts7022/main/openwrt/package/base-files/files/lib/upgrade/stage2
 wget -O do_stage2 https://raw.githubusercontent.com/rastral-null/openwrt-ts7022/main/openwrt/package/base-files/files/lib/upgrade/do_stage2
-cp stage2 do_stage2 /lib/upgrade/ && chmod 755 /lib/upgrade/stage2
+cp stage2 do_stage2 /lib/upgrade/ && chmod 755 /lib/upgrade/stage2 /lib/upgrade/do_stage2
 sysupgrade -v /tmp/…-squashfs-sysupgrade.bin
 ```
 
@@ -770,6 +770,21 @@ ubus call system validate_firmware_image '{"path":"/tmp/…-sysupgrade.bin"}'
 в `ro`: грязные страницы успевают дописаться до того, как `platform_do_upgrade`
 сотрёт раздел. Проверено на железе: v0.3 → v1.0, `sysupgrade -v`, устройство
 поднялось на новой системе с сохранёнными настройками.
+
+**v1.1: перед обновлением с v1.0 нужен `chmod`.** В опубликованном образе
+v1.0 файл `/lib/upgrade/do_stage2` лежит с правами 0644, а `stage2` запускает
+его как обычную программу. Поэтому `sysupgrade` с v1.0 падает с
+`Permission denied` уже после переключения в ramfs — флеш ещё не тронут, но
+устройство остаётся в ramfs и требует перезагрузки. В v1.1 права исправлены
+(0755), однако исправление вступает в силу только после обновления, поэтому
+один раз, ещё на старой системе, выполните:
+
+```sh
+chmod 755 /lib/upgrade/do_stage2
+sysupgrade -v /tmp/…-sysupgrade-v1.1.bin
+```
+
+Дальше обновления идут без подготовки. То же относится к v0.2 и v0.3.
 
 ### Откуда код
 
@@ -1528,7 +1543,7 @@ files — the same ones that are already in the v0.2 image:
 cd /tmp
 wget -O stage2    https://raw.githubusercontent.com/rastral-null/openwrt-ts7022/main/openwrt/package/base-files/files/lib/upgrade/stage2
 wget -O do_stage2 https://raw.githubusercontent.com/rastral-null/openwrt-ts7022/main/openwrt/package/base-files/files/lib/upgrade/do_stage2
-cp stage2 do_stage2 /lib/upgrade/ && chmod 755 /lib/upgrade/stage2
+cp stage2 do_stage2 /lib/upgrade/ && chmod 755 /lib/upgrade/stage2 /lib/upgrade/do_stage2
 sysupgrade -v /tmp/…-squashfs-sysupgrade.bin
 ```
 
@@ -1552,6 +1567,20 @@ teardown `switch_to_ramfs` remounts `/overlay` (jffs2 on `rootfs_data`)
 read-only, so dirty pages are written back before `platform_do_upgrade` erases
 the partition. Verified on hardware: v0.3 → v1.0 with `sysupgrade -v`, the
 device came up on the new system with its settings preserved.
+
+**v1.1: upgrading from v1.0 needs a `chmod`.** The published v1.0 image ships
+`/lib/upgrade/do_stage2` with mode 0644, while `stage2` runs it as a normal
+program. `sysupgrade` from v1.0 therefore fails with `Permission denied` after
+switching to ramfs — the flash is still untouched, but the device stays in
+ramfs and needs a reboot. v1.1 fixes the mode (0755), but the fix only takes
+effect after the upgrade, so on the old system run once:
+
+```sh
+chmod 755 /lib/upgrade/do_stage2
+sysupgrade -v /tmp/…-sysupgrade-v1.1.bin
+```
+
+After that upgrades need no preparation. The same applies to v0.2 and v0.3.
 
 ### Where the code comes from
 
