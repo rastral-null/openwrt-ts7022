@@ -1,0 +1,43 @@
+MIPS: kexec: копируем командную строку через промежуточный буфер
+
+kexec_argv_buf определён в relocate_kernel.S, поэтому попадает в .text.
+С CONFIG_HARDENED_USERCOPY=y ядро отказывается делать copy_from_user()
+прямо в него:
+
+  usercopy: Kernel memory overwrite attempt detected to kernel text
+           (offset 79596, size 256)!
+  Kernel bug detected[#1]:
+  ...
+  Process kexec (pid: 2445, Commits: kexec)
+
+Из-за этого `kexec -l` падает ещё до загрузки образа: syscall возвращает
+ошибку, и kexec -e грузить нечего. Копируем строку сначала в буфер на
+стеке, а в kexec_argv_buf переносим memcpy().
+
+--- a/arch/mips/kernel/machine_kexec.c
++++ b/arch/mips/kernel/machine_kexec.c
+@@ -49,6 +49,7 @@ static void machine_kexec_init_argv(struct kimage *image)
+ 	void __user *buf = NULL;
+ 	size_t bufsz;
+ 	size_t size;
++	char argv_tmp[KEXEC_COMMAND_LINE_SIZE];
+ 	int i;
+ 
+ 	bufsz = 0;
+@@ -76,9 +77,16 @@ static void machine_kexec_init_argv(struct kimage *image)
+ 		pr_warn("kexec command line truncated to %zd bytes\n", size);
+ 
+ 	/* Copy to kernel space */
+-	if (copy_from_user(kexec_argv_buf, buf, size))
++	/*
++	 * kexec_argv_buf is emitted by relocate_kernel.S, so it ends up in
++	 * .text, which CONFIG_HARDENED_USERCOPY refuses as a copy_from_user()
++	 * destination. Stage the command line on the stack, then memcpy() it
++	 * into place.
++	 */
++	if (copy_from_user(argv_tmp, buf, size))
+ 		pr_warn("kexec command line copy to kernel space failed\n");
+ 
++	memcpy(kexec_argv_buf, argv_tmp, size);
+ 	kexec_argv_buf[size - 1] = 0;
+ }

@@ -58,3 +58,23 @@ CONFIG_NVMEM=y
 CONFIG_KERNEL_DEVMEM=y
 CONFIG_BUSYBOX_CUSTOM=y
 CONFIG_BUSYBOX_CONFIG_DEVMEM=y
+# kexec: загрузить другое ядро из работающей системы — ramboot mainline
+# без 26-минутной заливки по UART (kexec -l vmlinux && kexec -e).
+CONFIG_KERNEL_KEXEC=y
+CONFIG_PACKAGE_kexec=y
+# Дополнительные модули netfilter (NFQUEUE) и утилиты. Раздел rootfs занят
+# на 98% (свободно ~24 КБ), поэтому всё это собирается пакетами (m), в образ
+# не ставится, а кладётся в bin/targets/.../packages.
+# kmod-nft-queue тянет kmod-nfnetlink-queue и kmod-nft-core;
+# libnetfilter-queue тянет libnfnetlink и libmnl.
+CONFIG_PACKAGE_kmod-nft-queue=m
+CONFIG_PACKAGE_kmod-nfnetlink-queue=m
+CONFIG_PACKAGE_kmod-nf-conntrack-netlink=m
+CONFIG_PACKAGE_libnetfilter-queue=m
+CONFIG_PACKAGE_libnfnetlink=m
+CONFIG_PACKAGE_libcap=m
+CONFIG_PACKAGE_curl=m
+CONFIG_PACKAGE_gzip=m
+CONFIG_PACKAGE_coreutils=m
+CONFIG_PACKAGE_coreutils-sleep=m
+CONFIG_PACKAGE_coreutils-sort=m
