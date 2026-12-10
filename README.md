@@ -1430,34 +1430,6 @@ Check with `cat /proc/swaps` or `/etc/init.d/zram status` (busybox `swapon` has
 no `-s` option, and there is no `zramctl` in the image). This needs `CONFIG_SWAP` in
 the kernel, which the rtl819x target disables by default (`SMALL_FLASH`).
 
-**The Footstrap LuCI theme is not part of the image**: the rootfs partition is
-3.73 MB and by v0.2 it is 98% full (~55 KB free), while the theme adds ~209 KB to
-the squashfs. It is built together with the image and shipped in the release as
-separate packages:
-
-- `luci-theme-footstrap-v0.3.apk` (~98 KB);
-- `luci-i18n-footstrap-ru-v0.3.apk` — Russian translation of the theme.
-
-Installing on the device (the overlay is 10 MB, the unpacked theme takes ~340 KB):
-
-```sh
-cd /tmp
-wget -O footstrap.apk    https://github.com/rastral-null/openwrt-ts7022/releases/download/0.3/luci-theme-footstrap-v0.3.apk
-wget -O footstrap-ru.apk https://github.com/rastral-null/openwrt-ts7022/releases/download/0.3/luci-i18n-footstrap-ru-v0.3.apk
-apk add --allow-untrusted --force-non-repository footstrap.apk footstrap-ru.apk
-```
-
-`--force-non-repository` is required because apk 3 refuses a package that is not
-in any configured repository: `You tried to add a non-repository package to
-system`. The `wget: ... Operation not permitted` / `updating ... packages.adb`
-warnings are harmless — apk simply could not refresh its indexes, and the install
-from the local file still succeeds.
-
-The theme registers itself (uci-defaults) and becomes active right away; switch
-back to Bootstrap in "System → Language and Style". After a sysupgrade the theme
-has to be installed again: packages living in the overlay are not carried over,
-only settings are.
-
 ### v1.0: thermals, buttons and roaming
 
 **Package feeds.** The line in `include/feeds.mk` that added the non-existent
