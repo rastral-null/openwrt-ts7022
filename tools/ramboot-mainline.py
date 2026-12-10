@@ -5,7 +5,7 @@ ramboot-mainline.py — залить образ mainline-ядра в ОЗУ TS-7
 ramboot-mainline.py — upload a mainline kernel image to TS-7022 RAM and run it.
 
     python3 ramboot-mainline.py loader.bin [/dev/ttyUSB0] [--log FILE] [--secs N]
-                                       [--start OFFSET]
+                                       [--start OFFSET] [--run-only]
 
 Что делает / What it does:
   1. ловит приглашение <RealTek> (Esc во время загрузки) или использует текущее;
@@ -18,12 +18,17 @@ ramboot-mainline.py — upload a mainline kernel image to TS-7022 RAM and run it
   5. J 82000000 и пишет консоль в файл (--log), по умолчанию
      ~/ts7022-mainline/logs/ramboot-mainline-<дата>.txt.
 
+--run-only пропускает передачу и сразу сверяет ОЗУ и запускает образ —
+полезно, когда заливка уже прошла, а сверка/запуск не удались.
+--run-only skips the upload and goes straight to verify + run.
+
 Флеш НЕ трогается: образ живёт только в ОЗУ, после сброса питания
 роутер грузится как раньше. / Flash is untouched: the image lives in RAM only.
 
 Основано на flash-uart-ts7022.py (тот же загрузчик, тот же XMODEM-отправитель).
 """
 import os
+import re
 import sys
 import time
 
@@ -196,19 +201,29 @@ class Bootloader:
         return False
 
     def read_mem(self, addr, n):
-        """DB <addr> <len> — вернуть (сырой вывод, разобранные байты)."""
-        r = self.cmd(f"DB {addr:x} {n:x}", 8, until=(b"\r\n",))
-        out = b""
-        for line in r.splitlines():
-            line = line.strip()
-            if not line or line.startswith(b"DB") or b"<RealTek>" in line:
+        """DB <addr> <len> — вернуть (сырой вывод, разобранные байты).
+
+        Загрузчик печатает шапку с номерами колонок и затем строки вида
+        "82000000: 00 90 80 40 ...  ...@".  Ждём шапку, а потом — приглашение
+        в конце вывода: эхо команды тоже содержит "<RealTek>", поэтому
+        останавливаемся только на приглашении в конце буфера.
+        Длина в DB — десятичная (проверено: "DB 82000000 20" печатает
+        20 байт, а не 0x20).
+        """
+        self.p.reset_input_buffer()
+        self.p.write(f"DB {addr:x} {n}\r\n".encode())
+        r, end = b"", time.time() + 8
+        while time.time() < end:
+            c = self.p.read(4096)
+            if not c:
                 continue
-            for tok in line.replace(b":", b" ").split():
-                if len(tok) == 2:
-                    try:
-                        out += bytes([int(tok, 16)])
-                    except ValueError:
-                        pass
+            r += c
+            if b"[Addr]" in r and re.search(rb"<RealTek>\s*$", r):
+                break
+        out = b""
+        for m in re.finditer(rb"([0-9a-fA-F]{8}):\s+((?:[0-9a-fA-F]{2} )*[0-9a-fA-F]{2})",
+                             r):
+            out += bytes.fromhex(m.group(2).decode())
         return r, out
 
 
@@ -222,6 +237,7 @@ def main():
     logfile = None
     secs = 900
     start_off = 0
+    run_only = "--run-only" in sys.argv[1:]
     for i, a in enumerate(sys.argv[1:]):
         if a == "--log" and i + 2 <= len(sys.argv[1:]):
             logfile = sys.argv[2 + i]
@@ -238,12 +254,16 @@ def main():
     if not bl.prompt() and not bl.catch():
         sys.exit("нет приглашения <RealTek> / no bootloader prompt")
     log("загрузчик на связи")
-    r = bl.cmd("AUTOBURN 0", 5, until=(b"AutoBurning=0",))
-    if b"AutoBurning=0" not in r:
-        log("(AUTOBURN 0 не подтвердился — продолжаю)")
+    if not run_only:
+        r = bl.cmd("AUTOBURN 0", 5, until=(b"AutoBurning=0",))
+        if b"AutoBurning=0" not in r:
+            log("(AUTOBURN 0 не подтвердился — продолжаю)")
 
     t0 = time.time()
     parts = [img[o:o + CHUNK] for o in range(0, len(img), CHUNK)]
+    if run_only:
+        log("--run-only: образ уже в ОЗУ, передача пропущена")
+        parts = []
     if start_off:
         skip = start_off // CHUNK
         parts = parts[skip:]
@@ -261,7 +281,8 @@ def main():
             sys.exit(f"часть {k} не передалась / chunk {k} failed; "
                      f"продолжить: --start {start_off + (k - 1) * CHUNK:#x}")
         bl.wait_prompt(40)
-    log(f"передача заняла {(time.time() - t0) / 60:.0f} мин")
+    if not run_only:
+        log(f"передача заняла {(time.time() - t0) / 60:.0f} мин")
 
     time.sleep(1.5)
     bl.drain(1, 5)
@@ -270,9 +291,13 @@ def main():
     tail_raw, tail = bl.read_mem(LOAD_ADDR + n - 16, 16)
     log(f"ОЗУ {LOAD_ADDR:#x}: {head.hex(' ') or head_raw.strip()!r}")
     log(f"ОЗУ {LOAD_ADDR + n - 16:#x}: {tail.hex(' ') or tail_raw.strip()!r}")
-    if head and tail and (head != img[:16] or tail != img[n - 16:n]):
+    if (len(head) != 16 or len(tail) != 16
+            or head != img[:16] or tail != img[n - 16:n]):
         log("!! содержимое ОЗУ не совпало с образом — НЕ запускаю")
+        log(f"   ожидалось {img[:16].hex(' ')} / {img[n - 16:n].hex(' ')}")
+        log(f"   сырой вывод DB: {head_raw!r} / {tail_raw!r}")
         return 1
+    log("сверка ОЗУ с образом: совпало")
 
     if not logfile:
         logfile = os.path.expanduser(
