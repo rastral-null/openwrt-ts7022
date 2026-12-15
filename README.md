@@ -724,6 +724,46 @@ WPA2 (обычно 100–500 мс); «band steering» здесь означае�
 командах: `wifi reload` в этой сборке лишь перезапускает сеть, а конфиг радио
 применяет `wifi reconf` или `wifi`.
 
+### v1.2: VPN и сетевые пакеты
+
+Раздел rootfs (3,73 МБ) занят на 98%, а overlay — 10 МБ, поэтому в образ
+ничего не добавлено: все пакеты собраны отдельно (`m`) и лежат рядом с
+образом в `packages-v1.2.tar.gz` (локальный apk-репозиторий с индексом).
+
+| Пакет | Назначение |
+|---|---|
+| `kmod-tun` | `/dev/net/tun` — нужен OpenVPN и другим userspace-VPN |
+| `kmod-wireguard`, `wireguard-tools`, `luci-proto-wireguard` | WireGuard, настройка в LuCI |
+| `openvpn-mbedtls`, `luci-proto-openvpn` | OpenVPN 2.7 на mbedTLS, интерфейс в LuCI |
+| `ip-full`, `resolveip` | policy routing и разрешение имён |
+| `wget-ssl`, `openssh-client`, `socat`, `tcpdump`, `bind-dig`, `iperf3` | сетевые утилиты |
+
+Тяжёлые Go-клиенты (`sing-box` — 30 МБ, `xray` — 34 МБ, `geoip` — 22 МБ в
+распакованном виде) в релиз не включены: overlay 10 МБ их не вмещает, а USB
+на плате нет.
+
+Установка на устройство (`ca-bundle` уже есть в образе):
+
+```sh
+cd /tmp
+wget -O packages-v1.2.tar.gz \
+    https://github.com/rastral-null/openwrt-ts7022/releases/download/1.2/packages-v1.2.tar.gz
+tar -xzf packages-v1.2.tar.gz
+apk add --allow-untrusted --repositories-file /dev/null \
+    --repository /tmp/v1.2/repo/packages.adb \
+    kmod-tun kmod-wireguard wireguard-tools luci-proto-wireguard
+```
+
+Для OpenVPN вместо WireGuard: `kmod-tun openvpn-mbedtls luci-proto-openvpn`.
+Зависимости подтянутся из того же репозитория. `kmods-v1.2.tar.gz` содержит
+только модули ядра для тех, кому нужен минимальный набор. Утилиты ставятся
+по одной: `openssh-client` тянет `libopenssl3` (~4,2 МБ), `bind-dig` —
+`bind-libs` (~2,9 МБ), поэтому весь список сразу в overlay 10 МБ лучше не
+ставить.
+
+Проверка: `ip link add wg0 type wireguard` (WireGuard), `openvpn --version`;
+модуль tun виден в `lsmod | grep tun`, устройство — `/dev/net/tun`.
+
 ### Обновление
 
 С v0.2 обновление идёт обычным путём: LuCI → «Обновление прошивки» или
@@ -1519,6 +1559,45 @@ reboot, because netifd does not touch VAPs missing from the config. Now
 `rtl8192cd.sh` brings down every VAP beyond the configured ones during
 re-initialisation. A note on commands: in this build `wifi reload` only
 restarts the network, while radio config is applied by `wifi reconf` or `wifi`.
+
+### v1.2: VPN and network packages
+
+The 3.73 MB rootfs is 98% full and the overlay is only 10 MB, so the image
+gains nothing: every package is built separately (`m`) and shipped next to the
+image in `packages-v1.2.tar.gz` (a local apk repository with an index).
+
+| Package | Purpose |
+|---|---|
+| `kmod-tun` | `/dev/net/tun` — required by OpenVPN and other userspace VPNs |
+| `kmod-wireguard`, `wireguard-tools`, `luci-proto-wireguard` | WireGuard, configured in LuCI |
+| `openvpn-mbedtls`, `luci-proto-openvpn` | OpenVPN 2.7 on mbedTLS, LuCI interface |
+| `ip-full`, `resolveip` | policy routing and name resolution |
+| `wget-ssl`, `openssh-client`, `socat`, `tcpdump`, `bind-dig`, `iperf3` | network utilities |
+
+Heavy Go clients (`sing-box` 30 MB, `xray` 34 MB, `geoip` 22 MB unpacked) are
+not included: they do not fit the 10 MB overlay, and the board has no USB.
+
+Install on the device (`ca-bundle` is already in the image):
+
+```sh
+cd /tmp
+wget -O packages-v1.2.tar.gz \
+    https://github.com/rastral-null/openwrt-ts7022/releases/download/1.2/packages-v1.2.tar.gz
+tar -xzf packages-v1.2.tar.gz
+apk add --allow-untrusted --repositories-file /dev/null \
+    --repository /tmp/v1.2/repo/packages.adb \
+    kmod-tun kmod-wireguard wireguard-tools luci-proto-wireguard
+```
+
+For OpenVPN use `kmod-tun openvpn-mbedtls luci-proto-openvpn` instead.
+Dependencies come from the same repository. `kmods-v1.2.tar.gz` carries only
+the kernel modules for a minimal install. Install utilities one at a time:
+`openssh-client` pulls `libopenssl3` (~4.2 MB) and `bind-dig` pulls
+`bind-libs` (~2.9 MB), so avoid installing the whole list into the 10 MB
+overlay at once.
+
+Check: `ip link add wg0 type wireguard` (WireGuard), `openvpn --version`;
+the tun module shows up in `lsmod | grep tun`, the device is `/dev/net/tun`.
 
 ### Upgrade
 

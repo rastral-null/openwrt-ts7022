@@ -78,3 +78,27 @@ CONFIG_PACKAGE_gzip=m
 CONFIG_PACKAGE_coreutils=m
 CONFIG_PACKAGE_coreutils-sleep=m
 CONFIG_PACKAGE_coreutils-sort=m
+# v1.2: VPN и сетевые утилиты. Раздел rootfs занят на 98% (свободно ~24 КБ),
+# поэтому всё собирается пакетами (m) и кладётся рядом с образом, в сам образ
+# ничего не добавляется. kmod-tun нужен для /dev/net/tun (OpenVPN и другие
+# userspace-VPN); tun.ko собирается вместе с ядром.
+CONFIG_PACKAGE_kmod-tun=m
+# WireGuard: модуль ядра, утилита wg и настройка через LuCI.
+CONFIG_PACKAGE_kmod-wireguard=m
+CONFIG_PACKAGE_wireguard-tools=m
+CONFIG_PACKAGE_luci-proto-wireguard=m
+# OpenVPN 2.7 на mbedTLS: libmbedtls уже есть в образе, OpenSSL не тянем.
+# luci-proto-openvpn даёт настройку клиента/сервера в Network → Interfaces.
+CONFIG_PACKAGE_openvpn-mbedtls=m
+CONFIG_PACKAGE_luci-proto-openvpn=m
+# Сетевые утилиты: policy routing (ip-full), DNS-диагностика (bind-dig),
+# загрузка (wget-ssl/curl), SSH-туннели (openssh-client), socat, tcpdump,
+# iperf3 — чтобы проверять канал и VPN не только через LuCI.
+CONFIG_PACKAGE_ip-full=m
+CONFIG_PACKAGE_resolveip=m
+CONFIG_PACKAGE_wget-ssl=m
+CONFIG_PACKAGE_openssh-client=m
+CONFIG_PACKAGE_socat=m
+CONFIG_PACKAGE_tcpdump=m
+CONFIG_PACKAGE_bind-dig=m
+CONFIG_PACKAGE_iperf3=m
