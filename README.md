@@ -811,6 +811,16 @@ ubus call system validate_firmware_image '{"path":"/tmp/…-sysupgrade.bin"}'
 сотрёт раздел. Проверено на железе: v0.3 → v1.0, `sysupgrade -v`, устройство
 поднялось на новой системе с сохранёнными настройками.
 
+⚠️ **Для LuCI и `sysupgrade` — только `TS7022-OpenWrt-sysupgrade-vX.Y.bin`** (в сборке
+`…-squashfs-sysupgrade.bin`). Файл `TS7022-OpenWrt-webpanel-vX.Y.bin` (в сборке
+`…-squashfs-tftp-factory.bin`, он же `tftp-factory.bin`) — это образ для TFTP
+(RM70 + rootfs сразу за ядром), в нём нет squashfs на `0x240000`. Если загрузить
+его в LuCI, проверка вернёт `No squashfs at offset 0x240000 (got a217f1fa) - this
+is not a full image`; в образе нет и метаданных fwtool, поэтому появляется
+`Image metadata not present`. Ставить его с `-F` нельзя — для обновления
+нужен `sysupgrade.bin`. `kernel.bin`, `rootfs.bin` и `full.bin` без метаданных
+`sysupgrade` тоже не примет как есть.
+
 **v1.1: перед обновлением с v1.0 нужен `chmod`.** В опубликованном образе
 v1.0 файл `/lib/upgrade/do_stage2` лежит с правами 0644, а `stage2` запускает
 его как обычную программу. Поэтому `sysupgrade` с v1.0 падает с

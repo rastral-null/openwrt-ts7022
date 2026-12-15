@@ -63,7 +63,15 @@
    tftp -i 192.168.1.6 PUT openwrt-…-tftp-factory.bin</code>
    Передача — секунды. <strong>Не выключайте питание</strong> минимум 3 минуты: загрузчик
    пишет ядро, затем корневую систему (в логе UART, если он подключён,
-   <code>Flash Write Successed!</code>) и сам перезагрузится.</li>
+   <code>Flash Write Successed!</code>) и сам перезагрузится.
+   <br><br>
+   ⚠️ В релизах GitHub этот файл называется <code>TS7022-OpenWrt-webpanel-vX.Y.bin</code>
+   (к веб-панели он отношения не имеет). В LuCI его загружать <strong>нельзя</strong>:
+   для обновления из LuCI/<code>sysupgrade</code> нужен <code>TS7022-OpenWrt-sysupgrade-vX.Y.bin</code>.
+   На <code>webpanel</code> проверка скажет
+   <code>No squashfs at offset 0x240000 … this is not a full image</code>: корневая система
+   в нём лежит сразу за ядром (RM70-блок), а не на <code>0x240000</code>, как ждёт sysupgrade.
+   Не ставьте его с <code>-F</code>: пишите только через Reset + TFTP.</li>
 <li>После перезагрузки — OpenWrt: <strong>192.168.1.1</strong>, LuCI в браузере, Wi-Fi
    <code>TS-7022</code> / <code>TS-7022-5G</code>, пароль по умолчанию <code>1234567890</code> (смените).</li>
 <li><strong>Раздел настроек TFTP не стирает.</strong> Если на роутере уже стояла OpenWrt —
@@ -105,7 +113,9 @@ or UART only, see <a href="recovery.html">recovery.md</a>.</p>
 <li>Power off, <strong>hold Reset, power on</strong>, keep holding ~10 s (pressing after
    power-on does not work).</li>
 <li><code>tftp -i 192.168.1.6 PUT openwrt-…-tftp-factory.bin</code> (binary mode). <code>ping</code> to
-   .6 does not answer — expected.</li>
+   .6 does not answer — expected. In GitHub releases this file is named
+   <code>TS7022-OpenWrt-webpanel-vX.Y.bin</code>; it is <strong>not</strong> for LuCI/sysupgrade —
+   use <code>TS7022-OpenWrt-sysupgrade-vX.Y.bin</code> there.</li>
 <li>Do not cut power for at least 3 minutes; it reboots by itself into OpenWrt
    (<strong>192.168.1.1</strong>), Wi-Fi <code>TS-7022</code> / <code>TS-7022-5G</code>, default password
    <code>1234567890</code>.</li>

@@ -60,6 +60,14 @@
    Передача — секунды. **Не выключайте питание** минимум 3 минуты: загрузчик
    пишет ядро, затем корневую систему (в логе UART, если он подключён,
    `Flash Write Successed!`) и сам перезагрузится.
+
+   > В релизах GitHub этот файл называется `TS7022-OpenWrt-webpanel-vX.Y.bin`
+   > (так назван по историческим причинам — к веб-панели он отношения не имеет).
+   > В LuCI его загружать **нельзя**: для обновления из LuCI/`sysupgrade` нужен
+   > `TS7022-OpenWrt-sysupgrade-vX.Y.bin`. На `webpanel` проверка скажет
+   > `No squashfs at offset 0x240000 … this is not a full image`: корневая система
+   > в нём лежит сразу за ядром (RM70-блок), а не на `0x240000`, как ждёт sysupgrade.
+   > Не ставьте его с `-F`: пишите только через Reset + TFTP.
 6. После перезагрузки — OpenWrt: **192.168.1.1**, LuCI в браузере, Wi-Fi
    `TS-7022` / `TS-7022-5G`, пароль по умолчанию `1234567890` (смените).
 7. **Раздел настроек TFTP не стирает.** Если на роутере уже стояла OpenWrt —
@@ -104,7 +112,9 @@ or UART only, see [recovery.md](recovery.md).
 2. Power off, **hold Reset, power on**, keep holding ~10 s (pressing after
    power-on does not work).
 3. `tftp -i 192.168.1.6 PUT openwrt-…-tftp-factory.bin` (binary mode). `ping` to
-   .6 does not answer — expected.
+   .6 does not answer — expected. In GitHub releases this file is named
+   `TS7022-OpenWrt-webpanel-vX.Y.bin`; it is **not** for LuCI/sysupgrade —
+   use `TS7022-OpenWrt-sysupgrade-vX.Y.bin` there.
 4. Do not cut power for at least 3 minutes; it reboots by itself into OpenWrt
    (**192.168.1.1**), Wi-Fi `TS-7022` / `TS-7022-5G`, default password
    `1234567890`.
